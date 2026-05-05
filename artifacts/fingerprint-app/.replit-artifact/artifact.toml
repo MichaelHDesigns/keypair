@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Fingerprint Auth App"
+version = "1.0.0"
+id = "artifacts/fingerprint-app"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25093
+
+[services.development]
+run = "pnpm --filter @workspace/fingerprint-app run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/fingerprint-app", "run", "build" ]
+publicDir = "artifacts/fingerprint-app/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25093"
+BASE_PATH = "/"

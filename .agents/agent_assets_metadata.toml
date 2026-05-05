@@ -1,0 +1,14 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "4CHilDpLTUXy1aEvxQSnA"
+uri = "file://artifacts/fingerprint-app/public/hero.png"
+type = "image"
+title = "abstract biometric scanner glowing"
+
+[[generated]]
+id = "KLZdnt4aHwYfBn3HbiVVU"
+uri = "file://artifacts/fingerprint-app/public/vault.png"
+type = "image"
+title = "modern luxury personal vault"
