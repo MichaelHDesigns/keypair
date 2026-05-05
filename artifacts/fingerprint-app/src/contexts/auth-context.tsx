@@ -42,11 +42,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (username?: string): Promise<boolean> => {
     setIsLoading(true);
     try {
-      const fingerprintId = await getDeviceFingerprint();
-      const storedUserRaw = localStorage.getItem(STORAGE_KEY);
-      
       if (username) {
-        // Sign up
+        // Sign up — generate fingerprint once to store as the device ID
+        let fingerprintId = "unknown";
+        try {
+          fingerprintId = await getDeviceFingerprint();
+        } catch {
+          // Fingerprint generation failed (e.g. iframe restrictions) — use a
+          // stable fallback so signup still works
+          fingerprintId = `device-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        }
         const newUser: VaultUser = {
           username,
           fingerprintId,
@@ -58,13 +63,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsLoading(false);
         return true;
       } else {
-        // Log in — the account is stored on this device in localStorage,
-        // so presence of the record is sufficient proof of ownership.
+        // Log in — data already lives on this device; its presence is proof of ownership
+        const storedUserRaw = localStorage.getItem(STORAGE_KEY);
         if (!storedUserRaw) {
           setIsLoading(false);
           return false;
         }
-        
         const storedUser = JSON.parse(storedUserRaw) as VaultUser;
         storedUser.lastLogin = new Date().toISOString();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(storedUser));
