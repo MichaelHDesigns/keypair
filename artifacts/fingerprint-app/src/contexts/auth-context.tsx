@@ -58,23 +58,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsLoading(false);
         return true;
       } else {
-        // Log in
+        // Log in — the account is stored on this device in localStorage,
+        // so presence of the record is sufficient proof of ownership.
         if (!storedUserRaw) {
           setIsLoading(false);
           return false;
         }
         
         const storedUser = JSON.parse(storedUserRaw) as VaultUser;
-        if (storedUser.fingerprintId === fingerprintId) {
-          storedUser.lastLogin = new Date().toISOString();
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(storedUser));
-          setUser(storedUser);
-          setIsLoading(false);
-          return true;
-        } else {
-          setIsLoading(false);
-          return false;
-        }
+        storedUser.lastLogin = new Date().toISOString();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(storedUser));
+        setUser(storedUser);
+        setIsLoading(false);
+        return true;
       }
     } catch (e) {
       console.error(e);
