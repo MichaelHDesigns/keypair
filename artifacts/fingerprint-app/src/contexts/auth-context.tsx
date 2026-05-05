@@ -84,8 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
-    // Only clear the in-memory session — keep the account in localStorage
-    // so the user can log back in via "Recognize Me"
+    localStorage.removeItem(STORAGE_KEY);
     setUser(null);
   };
 
