@@ -3,9 +3,10 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/auth-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Fingerprint, LogOut, Clock, Calendar, ShieldCheck, User } from "lucide-react";
+import { Fingerprint, LogOut, Clock, Calendar, ShieldCheck, User, KeyRound } from "lucide-react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
+import { getKeyFingerprint } from "@/lib/crypto";
 
 export default function Home() {
   const [, setLocation] = useLocation();
@@ -24,7 +25,7 @@ export default function Home() {
     setLocation("/");
   };
 
-  const truncatedFingerprint = user.fingerprintId.substring(0, 8) + "..." + user.fingerprintId.substring(user.fingerprintId.length - 4);
+  const keyFingerprint = getKeyFingerprint(user.publicKey);
 
   return (
     <div className="min-h-[100dvh] bg-background">
@@ -34,7 +35,13 @@ export default function Home() {
             <Fingerprint className="w-6 h-6 text-primary" />
             <span className="font-bold tracking-tight">VaultPass</span>
           </div>
-          <Button variant="ghost" size="sm" onClick={handleSignOut} data-testid="btn-signout" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleSignOut}
+            data-testid="btn-signout"
+            className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+          >
             <LogOut className="w-4 h-4 mr-2" />
             Sign Out
           </Button>
@@ -42,17 +49,20 @@ export default function Home() {
       </header>
 
       <main className="container mx-auto px-6 py-12 md:py-20 max-w-5xl">
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
           className="mb-12"
         >
           <h1 className="text-4xl md:text-5xl font-bold tracking-tight mb-2">
-            Hi, <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">{user.username}</span>
+            Hi,{" "}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">
+              {user.username}
+            </span>
           </h1>
           <p className="text-muted-foreground text-lg">
-            Welcome back to your secure vault.
+            You're in. Your cryptographic key was verified.
           </p>
         </motion.div>
 
@@ -66,31 +76,12 @@ export default function Home() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                   <User className="w-4 h-4" />
-                  Identity Moniker
+                  Username
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold" data-testid="text-username">{user.username}</div>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-          >
-            <Card className="bg-card/50 border-border/50 backdrop-blur-sm h-full hover:border-primary/30 transition-colors relative overflow-hidden">
-              <div className="absolute right-0 top-0 w-24 h-24 bg-primary/5 blur-2xl rounded-full" />
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4" />
-                  Device Signature
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-mono tracking-wider text-primary" data-testid="text-fingerprint">
-                  {truncatedFingerprint}
+                <div className="text-2xl font-bold" data-testid="text-username">
+                  {user.username}
                 </div>
               </CardContent>
             </Card>
@@ -99,7 +90,7 @@ export default function Home() {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
           >
             <Card className="bg-card/50 border-border/50 backdrop-blur-sm h-full hover:border-primary/30 transition-colors">
               <CardHeader className="pb-2">
@@ -119,28 +110,51 @@ export default function Home() {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5, delay: 0.3 }}
+          >
+            <Card className="bg-card/50 border-border/50 backdrop-blur-sm h-full hover:border-primary/30 transition-colors">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <Clock className="w-4 h-4" />
+                  Last Login
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-lg font-bold">
+                  {format(new Date(user.lastLogin), "h:mm a")}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {format(new Date(user.lastLogin), "MMM d, yyyy")}
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.4 }}
             className="md:col-span-2 lg:col-span-3"
           >
             <Card className="bg-card/50 border-border/50 backdrop-blur-sm relative overflow-hidden">
-               <div className="absolute left-0 bottom-0 w-48 h-48 bg-secondary/5 blur-3xl rounded-full pointer-events-none" />
+              <div className="absolute left-0 bottom-0 w-48 h-48 bg-primary/5 blur-3xl rounded-full pointer-events-none" />
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-secondary" />
-                  Recent Activity
+                  <KeyRound className="w-5 h-5 text-primary" />
+                  Public Key Fingerprint
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="flex items-center justify-between p-4 rounded-lg bg-background/50 border border-border/50">
-                  <div>
-                    <p className="font-medium">Successful Login</p>
-                    <p className="text-sm text-muted-foreground">Authorized via hardware fingerprint</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-medium">{format(new Date(user.lastLogin), "h:mm a")}</p>
-                    <p className="text-sm text-muted-foreground">{format(new Date(user.lastLogin), "MMM d, yyyy")}</p>
-                  </div>
+                <div
+                  className="font-mono text-primary tracking-widest text-lg bg-background/50 border border-border/50 rounded-lg px-5 py-4 break-all"
+                  data-testid="text-key-fingerprint"
+                >
+                  {keyFingerprint}
                 </div>
+                <p className="text-xs text-muted-foreground mt-3 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                  Derived from your ECDSA P-256 public key. Your private key never leaves your device.
+                </p>
               </CardContent>
             </Card>
           </motion.div>

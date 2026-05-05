@@ -1,9 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { getDeviceFingerprint } from "../hooks/use-fingerprint";
+import {
+  generateKeypair,
+  downloadKeypairFile,
+  validateKeypairFile,
+  type KeypairFile,
+} from "@/lib/crypto";
 
 export interface VaultUser {
   username: string;
-  fingerprintId: string;
+  publicKey: JsonWebKey;
   createdAt: string;
   lastLogin: string;
 }
@@ -11,80 +16,74 @@ export interface VaultUser {
 interface AuthContextType {
   user: VaultUser | null;
   isAuthenticated: boolean;
-  login: (username?: string) => Promise<boolean>;
-  logout: () => void;
   isLoading: boolean;
+  signup: (username: string) => Promise<void>;
+  loginWithKeypair: (file: File) => Promise<boolean>;
+  logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const STORAGE_KEY = "vaultpass_user";
+const SESSION_KEY = "vaultpass_session";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<VaultUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Restore session from sessionStorage on mount (survives page refresh, not tab close)
   useEffect(() => {
-    const loadUser = () => {
-      const storedUser = localStorage.getItem(STORAGE_KEY);
-      if (storedUser) {
-        try {
-          setUser(JSON.parse(storedUser));
-        } catch (e) {
-          console.error("Failed to parse stored user");
-        }
+    try {
+      const raw = sessionStorage.getItem(SESSION_KEY);
+      if (raw) {
+        setUser(JSON.parse(raw) as VaultUser);
       }
-      setIsLoading(false);
-    };
-    loadUser();
+    } catch {
+      sessionStorage.removeItem(SESSION_KEY);
+    }
+    setIsLoading(false);
   }, []);
 
-  const login = async (username?: string): Promise<boolean> => {
+  const signup = async (username: string): Promise<void> => {
+    setIsLoading(true);
+    const keypairData: KeypairFile = await generateKeypair(username);
+    downloadKeypairFile(keypairData);
+
+    const newUser: VaultUser = {
+      username: keypairData.username,
+      publicKey: keypairData.publicKey,
+      createdAt: keypairData.createdAt,
+      lastLogin: keypairData.createdAt,
+    };
+
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(newUser));
+    setUser(newUser);
+    setIsLoading(false);
+  };
+
+  const loginWithKeypair = async (file: File): Promise<boolean> => {
     setIsLoading(true);
     try {
-      if (username) {
-        // Sign up — generate fingerprint once to store as the device ID
-        let fingerprintId = "unknown";
-        try {
-          fingerprintId = await getDeviceFingerprint();
-        } catch {
-          // Fingerprint generation failed (e.g. iframe restrictions) — use a
-          // stable fallback so signup still works
-          fingerprintId = `device-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        }
-        const newUser: VaultUser = {
-          username,
-          fingerprintId,
-          createdAt: new Date().toISOString(),
-          lastLogin: new Date().toISOString(),
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
-        setUser(newUser);
-        setIsLoading(false);
-        return true;
-      } else {
-        // Log in — data already lives on this device; its presence is proof of ownership
-        const storedUserRaw = localStorage.getItem(STORAGE_KEY);
-        if (!storedUserRaw) {
-          setIsLoading(false);
-          return false;
-        }
-        const storedUser = JSON.parse(storedUserRaw) as VaultUser;
-        storedUser.lastLogin = new Date().toISOString();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(storedUser));
-        setUser(storedUser);
-        setIsLoading(false);
-        return true;
-      }
-    } catch (e) {
-      console.error(e);
+      const keypairData = await validateKeypairFile(file);
+
+      const loggedInUser: VaultUser = {
+        username: keypairData.username,
+        publicKey: keypairData.publicKey,
+        createdAt: keypairData.createdAt,
+        lastLogin: new Date().toISOString(),
+      };
+
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(loggedInUser));
+      setUser(loggedInUser);
+      setIsLoading(false);
+      return true;
+    } catch {
       setIsLoading(false);
       return false;
     }
   };
 
   const logout = () => {
-    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(SESSION_KEY);
     setUser(null);
   };
 
@@ -93,9 +92,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isAuthenticated: !!user,
-        login,
-        logout,
         isLoading,
+        signup,
+        loginWithKeypair,
+        logout,
       }}
     >
       {children}
